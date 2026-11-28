@@ -1,0 +1,23 @@
+{
+  "name": "gb-workstudio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Framework and toolchain for Game Boy and Game Boy Color games",
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "dev": "tsx apps/cli/src/index.ts",
+    "gbfw": "node apps/cli/dist/index.js",
+    "studio": "pnpm --filter @gbfw/studio dev"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@12.23.0"
+}

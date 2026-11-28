@@ -1,0 +1,10 @@
+{
+  "name": "@gbfw/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "gbfw": "./dist/index.js" },
+  "scripts": { "build": "tsc -b", "test": "vitest run" },
+  "dependencies": { "pngjs": "^7.0.0" },
+  "devDependencies": { "@types/pngjs": "^6.0.5" }
+}
