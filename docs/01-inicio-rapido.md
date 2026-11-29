@@ -40,13 +40,13 @@ pnpm install
 
 4. En el workspace, añade un `Personaje`.
 
-5. Abre `Editor de sprites`, dibuja un frame y guarda uno o más frames en la biblioteca.
+5. Abre `Editor de sprites`, dibuja un frame y guarda uno o más frames en la biblioteca. También puedes usar `Convertir a pixel` para preparar imágenes externas o `Extractor de sprite sheets`.
 
-6. En el personaje, crea una animación que use esos frames.
+6. En el personaje, crea una animación que use esos frames. En el visualizador puedes previsualizarla y exportarla como spritesheet PNG o GIF animado.
 
 7. Configura los controles del personaje. Para moverte con el D-pad en cuatro direcciones, enlaza cada animación a `D-pad ↑`, `D-pad ↓`, `D-pad ←` o `D-pad →`.
 
-8. Opcionalmente añade `Físicas de movimiento` para gravedad o salto.
+8. Opcionalmente añade `Físicas de movimiento` para gravedad o salto, y usa `Cuadro de texto`/`Escena` para diálogos y secuencias.
 
 9. Abre `Ejecutar juego` y pulsa `Recompilar ROM`.
 

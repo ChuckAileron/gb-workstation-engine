@@ -1,6 +1,6 @@
 # Arquitectura
 
-GB WorkStudio separa cuatro capas: el Studio visual, el proceso Electron, la CLI y el runtime C. El Studio ya está implementado; no es una herramienta futura.
+GB WorkStation Engine separa cuatro capas: el Studio visual, el proceso Electron, la CLI y el runtime C. El Studio ya está implementado; no es una herramienta futura.
 
 ## Capas
 
@@ -11,7 +11,7 @@ Ubicación: `apps/studio/src/`.
 - React + Vite + TypeScript.
 - Pantalla de creación de proyecto.
 - Workspace con barra lateral, topbar, statusbar y herramientas.
-- Editor de sprites, extractor de sprite sheets y panel de emulador.
+- Editor de sprites, extractor de sprite sheets, conversor de imagen a pixel y panel de emulador.
 - Formularios de diseño y guardado de `game.design.json`.
 - Cliente de la API `window.gbfwStudio`.
 
@@ -31,7 +31,11 @@ Canales:
 | `studio:select-folder` | Seleccionar carpeta padre. |
 | `studio:create-project` | Crear proyecto. |
 | `studio:open-project` | Abrir proyecto y diseño. |
+| `studio:list-recent-projects` | Listar proyectos recientes. |
+| `studio:open-recent-project` | Abrir proyecto reciente. |
+| `studio:remove-recent-project` | Quitar proyecto reciente. |
 | `studio:save-design` | Escribir `game.design.json`. |
+| `studio:import-font-zip` | Importar fuente GB Studio ZIP, copiar assets y extraer créditos. |
 | `studio:build-preview` | Generar C, compilar ROM y devolver Base64. |
 
 La ventana usa `contextIsolation: true`, `nodeIntegration: false` y un preload explícito.
@@ -122,9 +126,11 @@ El pipeline CLI no usa la biblioteca `localStorage` ni genera la ROM de vista pr
 
 ## Fronteras actuales
 
-- La ROM de Studio no incluye escenas, diálogos, HUD, enemigos ni IA.
-- Esas herramientas se guardan en el diseño para futuros pipelines.
+- La ROM de Studio incluye personajes, sus animaciones, el mapa del nivel asociado y la secuencia de acciones de la primera escena, incluidos sus cuadros de texto.
+- HUD, pantallas de inicio/pausa/selección, enemigos e IA todavía se guardan solo en el diseño. La pantalla de créditos se edita como dato del proyecto; su renderizado en ROM no está verificado.
 - El editor de sprites y el extractor comparten biblioteca, pero no son importadores del pipeline CLI de PNG.
+- Convertir a pixel procesa imágenes en un Web Worker del renderer y exporta PNG/C; no usa IPC ni escribe en el proyecto.
+- La importación de fuentes ZIP usa IPC/Electron para validar/copiar archivos y extraer créditos; los diálogos usan la fuente/mapping guardados en el diseño.
 - La emulación vive en el renderer con PrismBoy; Electron solo entrega bytes de ROM.
 
 ## Verificación

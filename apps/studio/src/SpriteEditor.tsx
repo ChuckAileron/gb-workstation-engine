@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createSpriteSheetCanvas, downloadBlob, encodeAnimatedGif, type AnimationSprite } from './animationExport';
 
 const GB_COLORS = ['#e8f2d0', '#a8c879', '#527b55', '#203c3a'];
 const GBC_COLORS = ['#fff4cf', '#f1a34a', '#d84a58', '#343b78'];
@@ -31,6 +32,7 @@ const STARTER = [
 
 type SpriteSize = { width: number; height: number };
 type SpriteAsset = { id: string; className: string; name: string; width: number; height: number; pixels: number[]; colors: string[] };
+type AnimationFrame = { key: string; spriteId: string };
 type EditorSnapshot = { pixels: number[]; dimensions: SpriteSize };
 const snapshot = (pixels: number[], dimensions: SpriteSize): EditorSnapshot => ({ pixels: [...pixels], dimensions: { ...dimensions } });
 
@@ -51,12 +53,18 @@ export default function SpriteEditor({ target, projectPath }: { target: 'gb' | '
   const [library, setLibrary] = useState<SpriteAsset[]>(() => {
     try { return JSON.parse(localStorage.getItem(storageKey) ?? '[]') as SpriteAsset[]; } catch { return []; }
   });
-  const [animationFrames, setAnimationFrames] = useState<string[]>([]);
+  const [animationFrames, setAnimationFrames] = useState<AnimationFrame[]>([]);
+  const [selectedAnimationFrameKeys, setSelectedAnimationFrameKeys] = useState<Set<string>>(new Set());
   const [frameToAdd, setFrameToAdd] = useState('');
   const [animationFps, setAnimationFps] = useState(8);
   const [animationIndex, setAnimationIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [classFilter, setClassFilter] = useState('');
+  const [editingAssetId, setEditingAssetId] = useState('');
+  const [savedAssetId, setSavedAssetId] = useState('');
+  const [animationExportMessage, setAnimationExportMessage] = useState('');
   const painting = useRef(false);
+  const saveFeedbackTimer = useRef<number | null>(null);
 
   useEffect(() => { localStorage.setItem(storageKey, JSON.stringify(library)); }, [library, storageKey]);
   useEffect(() => {
@@ -65,17 +73,69 @@ export default function SpriteEditor({ target, projectPath }: { target: 'gb' | '
     return () => window.clearInterval(timer);
   }, [isPlaying, animationFrames.length, animationFps]);
 
-  const activeAnimationSprite = library.find((asset) => asset.id === animationFrames[animationIndex % Math.max(animationFrames.length, 1)]);
+  const classGroups = library.reduce<Record<string, number>>((groups, asset) => {
+    const group = asset.className?.trim() || 'Sin clase';
+    groups[group] = (groups[group] ?? 0) + 1;
+    return groups;
+  }, {});
+  const classNames = Object.keys(classGroups).sort((left, right) => left.localeCompare(right, 'es'));
+  const visibleLibrary = classFilter ? library.filter((asset) => (asset.className?.trim() || 'Sin clase') === classFilter) : library;
+  const editingAsset = editingAssetId ? library.find((asset) => asset.id === editingAssetId) : undefined;
+
+  useEffect(() => {
+    if (classFilter && !classNames.includes(classFilter)) setClassFilter('');
+  }, [classFilter, classNames]);
+
+  useEffect(() => {
+    if (editingAssetId && !library.some((asset) => asset.id === editingAssetId)) {
+      setEditingAssetId('');
+      setSavedAssetId('');
+    }
+  }, [editingAssetId, library]);
+
+  useEffect(() => () => {
+    if (saveFeedbackTimer.current !== null) window.clearTimeout(saveFeedbackTimer.current);
+  }, []);
+
+  const activeAnimationSprite = library.find((asset) => asset.id === animationFrames[animationIndex % Math.max(animationFrames.length, 1)]?.spriteId);
+
+  function clearSaveFeedback() {
+    if (saveFeedbackTimer.current !== null) {
+      window.clearTimeout(saveFeedbackTimer.current);
+      saveFeedbackTimer.current = null;
+    }
+    setSavedAssetId('');
+  }
 
   function addToLibrary() {
     const asset: SpriteAsset = { id: `${Date.now()}-${Math.random()}`, className: className.trim() || 'Sin clase', name: name.trim() || 'Sprite', width: dimensions.width, height: dimensions.height, pixels: [...pixels], colors: [...colors] };
     setLibrary((current) => [...current, asset]);
+    setClassFilter(asset.className);
+    setEditingAssetId(asset.id);
+    clearSaveFeedback();
     setFrameToAdd(asset.id);
+  }
+
+  function saveAssetChanges() {
+    if (!editingAssetId) return;
+    const savedId = editingAssetId;
+    const updated: SpriteAsset = { id: savedId, className: className.trim() || 'Sin clase', name: name.trim() || 'Sprite', width: dimensions.width, height: dimensions.height, pixels: [...pixels], colors: [...colors] };
+    setLibrary((current) => current.map((asset) => asset.id === savedId ? updated : asset));
+    setClassFilter(updated.className);
+    setFrameToAdd(savedId);
+    if (saveFeedbackTimer.current !== null) window.clearTimeout(saveFeedbackTimer.current);
+    setSavedAssetId(savedId);
+    saveFeedbackTimer.current = window.setTimeout(() => {
+      setSavedAssetId('');
+      saveFeedbackTimer.current = null;
+    }, 1400);
   }
 
   function addAnimationFrame() {
     if (!frameToAdd) return;
-    setAnimationFrames((frames) => [...frames, frameToAdd]);
+    const frame = { key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, spriteId: frameToAdd };
+    setAnimationFrames((frames) => [...frames, frame]);
+    setSelectedAnimationFrameKeys((keys) => new Set([...keys, frame.key]));
     if (!animationFrames.length) setAnimationIndex(0);
   }
 
@@ -86,8 +146,56 @@ export default function SpriteEditor({ target, projectPath }: { target: 'gb' | '
     setAnimationFrames(next);
   }
 
+  function removeAnimationFrame(index: number) {
+    const removed = animationFrames[index];
+    const next = animationFrames.filter((_, frameIndex) => frameIndex !== index);
+    setAnimationFrames(next);
+    setSelectedAnimationFrameKeys((keys) => { const selection = new Set(keys); if (removed) selection.delete(removed.key); return selection; });
+    setAnimationIndex((current) => Math.min(current, Math.max(0, next.length - 1)));
+  }
+
+  function removeSpriteFromAnimation(spriteId: string) {
+    const next = animationFrames.filter((frame) => frame.spriteId !== spriteId);
+    const remainingKeys = new Set(next.map((frame) => frame.key));
+    setAnimationFrames(next);
+    setSelectedAnimationFrameKeys((keys) => new Set([...keys].filter((key) => remainingKeys.has(key))));
+    setAnimationIndex((current) => Math.min(current, Math.max(0, next.length - 1)));
+  }
+
+  function getAnimationSprites(frames: AnimationFrame[]): AnimationSprite[] {
+    return frames.map((frame) => library.find((asset) => asset.id === frame.spriteId)).filter((asset): asset is SpriteAsset => Boolean(asset));
+  }
+
+  function animationFilename(suffix: string): string {
+    const base = (activeAnimationSprite?.className || 'animacion').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'animacion';
+    return `${base}-${suffix}`;
+  }
+
+  async function exportSelectedSpriteSheet() {
+    const selectedFrames = animationFrames.filter((frame) => selectedAnimationFrameKeys.has(frame.key));
+    const sprites = getAnimationSprites(selectedFrames);
+    if (!sprites.length) return;
+    try {
+      const canvas = createSpriteSheetCanvas(sprites);
+      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error('No se pudo generar el PNG del spritesheet.')), 'image/png'));
+      downloadBlob(blob, `${animationFilename('spritesheet')}.png`);
+      setAnimationExportMessage(`Spritesheet exportado con ${sprites.length} frames seleccionados.`);
+    } catch (error) { setAnimationExportMessage(error instanceof Error ? error.message : 'No se pudo exportar el spritesheet.'); }
+  }
+
+  function exportAnimationGif() {
+    const sprites = getAnimationSprites(animationFrames);
+    if (!sprites.length) return;
+    try {
+      const gif = encodeAnimatedGif(sprites, animationFps);
+      const gifBuffer = gif.buffer.slice(gif.byteOffset, gif.byteOffset + gif.byteLength) as ArrayBuffer;
+      downloadBlob(new Blob([gifBuffer], { type: 'image/gif' }), `${animationFilename('animacion')}.gif`);
+      setAnimationExportMessage(`GIF exportado con ${sprites.length} frames a ${animationFps} FPS.`);
+    } catch (error) { setAnimationExportMessage(error instanceof Error ? error.message : 'No se pudo exportar el GIF.'); }
+  }
+
   function loadAsset(asset: SpriteAsset) {
-    setPixels([...asset.pixels]); setDimensions({ width: asset.width ?? 16, height: asset.height ?? 16 }); setColors([...asset.colors]); setName(asset.name); setClassName(asset.className); setHistory([]);
+    setPixels([...asset.pixels]); setDimensions({ width: asset.width ?? 16, height: asset.height ?? 16 }); setColors([...asset.colors]); setName(asset.name); setClassName(asset.className); setHistory([]); setRedoHistory([]); setEditingAssetId(asset.id); clearSaveFeedback();
   }
 
   function resizeCanvas(size: SpriteSize) {
@@ -183,6 +291,7 @@ export default function SpriteEditor({ target, projectPath }: { target: 'gb' | '
     <div className="sprite-layout">
       <section className="sprite-canvas-panel">
         <div className="sprite-panel-heading"><div><span className="eyebrow">LIENZO</span><strong>Sprite · {dimensions.width} × {dimensions.height}</strong></div><div className="sprite-actions"><button type="button" title="Deshacer" disabled={!history.length} onClick={undo}>↶</button><button type="button" title="Rehacer" disabled={!redoHistory.length} onClick={redo}>↷</button><button type="button" title="Voltear horizontal" onClick={() => transform('flip-x')}>↔</button><button type="button" title="Voltear vertical" onClick={() => transform('flip-y')}>↕</button><button type="button" title="Rotar 90°" disabled={dimensions.width !== dimensions.height} onClick={() => transform('rotate')}>⟳</button><button type="button" title="Desplazar a la izquierda" onClick={() => transform('shift-left')}>←</button><button type="button" onClick={() => setShowGrid(!showGrid)}>{showGrid ? '▦' : '□'}</button><button type="button" onClick={() => { setHistory([...history, snapshot(pixels, dimensions)]); setRedoHistory([]); setPixels(Array(dimensions.width * dimensions.height).fill(0)); }}>Limpiar</button></div></div>
+        {editingAsset && <div className="sprite-edit-status"><span>Editando <strong>{editingAsset.className} · {editingAsset.name}</strong></span><button type="button" className={`add-element-button ${savedAssetId === editingAssetId ? 'saved' : ''}`} onClick={saveAssetChanges}>{savedAssetId === editingAssetId ? '✓ Guardado' : 'Guardar cambios del sprite'}</button></div>}
         <label className="sprite-size-field"><span>Tamaño del lienzo</span><select value={`${dimensions.width}x${dimensions.height}`} onChange={(event) => { const [width, height] = event.target.value.split('x').map(Number); resizeCanvas({ width, height }); }}>{['8x8', '8x16', '16x16', '32x32'].map((size) => <option key={size} value={size}>{size.replace('x', ' × ')} px</option>)}</select></label>
         <div className="pixel-stage"><div className={`pixel-grid ${showGrid ? '' : 'grid-hidden'}`} style={{ gridTemplateColumns: `repeat(${dimensions.width}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${dimensions.height}, minmax(0, 1fr))`, aspectRatio: `${dimensions.width} / ${dimensions.height}` }} onPointerLeave={() => { painting.current = false; }}>
           {pixels.map((shade, index) => <button key={index} type="button" aria-label={`Píxel ${index % dimensions.width}, ${Math.floor(index / dimensions.width)}`} style={{ backgroundColor: colors[shade] }} onPointerDown={(event) => { event.preventDefault(); if (tool === 'fill') { paint(index); return; } painting.current = true; paint(index); }} onPointerEnter={() => { if (painting.current && tool !== 'fill') paint(index); }} onPointerUp={() => { painting.current = false; }} />)}
@@ -197,14 +306,26 @@ export default function SpriteEditor({ target, projectPath }: { target: 'gb' | '
         <div className="sprite-control-group sprite-export"><span className="eyebrow">EXPORTAR</span><button type="button" className="add-element-button" onClick={download}>↓ Descargar PNG</button><button type="button" className="sprite-export-c" onClick={downloadC}>Exportar datos C · 2bpp</button><small>PNG a tamaño original · {target === 'gbc' ? 'color RGB555' : 'paleta monocromática'} · compatible con GBDK</small></div>
       </aside>
     </div>
-    <section className="sprite-library"><div className="sprite-library-heading"><div><span className="eyebrow">RECURSOS DEL PROYECTO</span><h2>Biblioteca de sprites <small>{library.length}</small></h2><p>Guarda cada dibujo como un sprite o frame asociado a una clase.</p></div><button type="button" className="add-element-button" onClick={addToLibrary}>＋ Añadir a biblioteca</button></div>
-      {library.length === 0 ? <div className="sprite-library-empty">Aún no hay sprites guardados. Define la clase y el nombre del frame, y añádelo a la biblioteca.</div> : <div className="sprite-library-grid">{library.map((asset) => { const width = asset.width ?? 16, height = asset.height ?? 16; return <article className="sprite-asset-card" key={asset.id}><button type="button" className="sprite-asset-preview" title={`Editar ${asset.className} · ${asset.name}`} onClick={() => loadAsset(asset)}><span style={{ gridTemplateColumns: `repeat(${width}, 1fr)`, gridTemplateRows: `repeat(${height}, 1fr)`, aspectRatio: `${width} / ${height}` }}>{asset.pixels.map((shade, index) => <i key={index} style={{ backgroundColor: asset.colors[shade] }} />)}</span></button><div className="sprite-asset-info"><strong>{asset.className}</strong><span>{asset.name} · {width}×{height}</span></div><button type="button" className="sprite-asset-delete" aria-label={`Eliminar ${asset.name}`} onClick={() => { setLibrary((current) => current.filter((item) => item.id !== asset.id)); setAnimationFrames((frames) => frames.filter((id) => id !== asset.id)); }}>×</button></article>; })}</div>}
+    <section className="sprite-library"><div className="sprite-library-heading"><div><span className="eyebrow">RECURSOS DEL PROYECTO</span><h2>Biblioteca de sprites <small>{classFilter ? `${visibleLibrary.length} / ${library.length}` : library.length}</small></h2><p>Guarda cada dibujo como un sprite o frame asociado a una clase.</p></div><button type="button" className="add-element-button" onClick={addToLibrary}>＋ Añadir a biblioteca</button></div>
+      <div className="sprite-library-body">
+        <aside className="sprite-class-filter" aria-label="Filtrar sprites por clase">
+          <span className="eyebrow">CLASES / PERSONAJES</span>
+          <button type="button" className={classFilter === '' ? 'selected' : ''} onClick={() => setClassFilter('')}><strong>Todas las clases</strong><span>{library.length}</span></button>
+          {classNames.map((group) => <button type="button" key={group} className={classFilter === group ? 'selected' : ''} onClick={() => setClassFilter(group)}><strong title={group}>{group}</strong><span>{classGroups[group]}</span></button>)}
+          {classNames.length === 0 && <small className="sprite-class-filter-empty">Guarda sprites para crear grupos por clase.</small>}
+        </aside>
+        <div className="sprite-library-content">
+          {library.length === 0 ? <div className="sprite-library-empty">Aún no hay sprites guardados. Define la clase y el nombre del frame, y añádelo a la biblioteca.</div> : visibleLibrary.length === 0 ? <div className="sprite-library-filter-empty">No hay sprites en la clase “{classFilter}”.</div> : <div className="sprite-library-grid">{visibleLibrary.map((asset) => { const width = asset.width ?? 16, height = asset.height ?? 16; return <article className={`sprite-asset-card ${editingAssetId === asset.id ? 'editing' : ''}`} key={asset.id}><button type="button" className="sprite-asset-preview" title={`Editar ${asset.className} · ${asset.name}`} onClick={() => loadAsset(asset)}><span style={{ gridTemplateColumns: `repeat(${width}, 1fr)`, gridTemplateRows: `repeat(${height}, 1fr)`, aspectRatio: `${width} / ${height}` }}>{asset.pixels.map((shade, index) => <i key={index} style={{ backgroundColor: asset.colors[shade] }} />)}</span></button><div className="sprite-asset-info"><strong>{asset.className}</strong><span>{width}×{height} · {asset.name}</span></div><button type="button" className="sprite-asset-delete" aria-label={`Eliminar ${asset.name}`} onClick={() => { setLibrary((current) => current.filter((item) => item.id !== asset.id)); removeSpriteFromAnimation(asset.id); if (editingAssetId === asset.id) { setEditingAssetId(''); clearSaveFeedback(); } }}>×</button></article>; })}</div>}
+        </div>
+      </div>
     </section>
     <section className="animation-panel">
       <header className="sprite-library-heading"><div><span className="eyebrow">PREVISUALIZACIÓN</span><h2>Visualizador de animaciones</h2><p>Elige sprites de la biblioteca para crear una secuencia de frames.</p></div><div className="animation-controls"><label>FPS <input type="range" min="1" max="24" value={animationFps} onChange={(event) => setAnimationFps(Number(event.target.value))} /><strong>{animationFps}</strong></label><button type="button" className="add-element-button" disabled={animationFrames.length === 0} onClick={() => setIsPlaying((playing) => !playing)}>{isPlaying ? 'Ⅱ Pausar' : '▶ Reproducir'}</button></div></header>
       <div className="animation-builder"><select aria-label="Elegir frame de la biblioteca" value={frameToAdd} onChange={(event) => setFrameToAdd(event.target.value)}><option value="">Selecciona un sprite…</option>{library.map((asset) => <option key={asset.id} value={asset.id}>{asset.className} · {asset.name}</option>)}</select><button type="button" className="sprite-export-c" disabled={!frameToAdd} onClick={addAnimationFrame}>＋ Agregar frame</button></div>
+      <div className="animation-export-controls"><div><strong>Exportar animación</strong><small>Spritesheet: solo los frames marcados, en una fila. GIF: secuencia completa a {animationFps} FPS.</small></div><div className="animation-export-buttons"><button type="button" className="sprite-export-c" disabled={!animationFrames.length} onClick={() => setSelectedAnimationFrameKeys(new Set(animationFrames.map((frame) => frame.key)))}>Seleccionar todos</button><button type="button" className="sprite-export-c" disabled={!selectedAnimationFrameKeys.size} onClick={() => setSelectedAnimationFrameKeys(new Set())}>Limpiar selección</button><button type="button" className="sprite-export-c" disabled={!selectedAnimationFrameKeys.size} onClick={() => void exportSelectedSpriteSheet()}>↓ Spritesheet ({selectedAnimationFrameKeys.size})</button><button type="button" className="add-element-button" disabled={!animationFrames.length} onClick={exportAnimationGif}>↓ GIF animado</button></div></div>
+      {animationExportMessage && <div className="animation-export-message" role="status">{animationExportMessage}</div>}
       <div className="animation-workspace"><div className="animation-preview"><div className="animation-stage">{activeAnimationSprite ? <span style={{ gridTemplateColumns: `repeat(${activeAnimationSprite.width}, 1fr)`, gridTemplateRows: `repeat(${activeAnimationSprite.height}, 1fr)`, aspectRatio: `${activeAnimationSprite.width} / ${activeAnimationSprite.height}` }}>{activeAnimationSprite.pixels.map((shade, index) => <i key={index} style={{ backgroundColor: activeAnimationSprite.colors[shade] }} />)}</span> : <small>{animationFrames.length ? 'No se encontró el frame seleccionado.' : 'Agrega frames para previsualizar la animación.'}</small>}</div><div className="animation-caption"><strong>{activeAnimationSprite ? `${activeAnimationSprite.className} · ${activeAnimationSprite.name}` : 'Sin animación'}</strong><span>{animationFrames.length ? `${(animationIndex % animationFrames.length) + 1} / ${animationFrames.length} frames` : '0 frames'}</span></div></div>
-        <div className="animation-frame-list">{animationFrames.map((id, index) => { const asset = library.find((item) => item.id === id); return <div className={`animation-frame-row ${index === animationIndex ? 'current' : ''}`} key={`${id}-${index}`}><button type="button" className="animation-frame-select" onClick={() => { setAnimationIndex(index); setIsPlaying(false); }}><span>{String(index + 1).padStart(2, '0')}</span><strong>{asset ? `${asset.className} · ${asset.name}` : 'Frame eliminado'}</strong></button><button type="button" aria-label="Mover frame hacia arriba" disabled={index === 0} onClick={() => moveAnimationFrame(index, -1)}>↑</button><button type="button" aria-label="Mover frame hacia abajo" disabled={index === animationFrames.length - 1} onClick={() => moveAnimationFrame(index, 1)}>↓</button><button type="button" aria-label="Quitar frame de la animación" onClick={() => { setAnimationFrames((frames) => frames.filter((_, frameIndex) => frameIndex !== index)); setAnimationIndex((current) => Math.min(current, Math.max(0, animationFrames.length - 2))); }}>×</button></div>; })}{animationFrames.length === 0 && <div className="animation-empty">Añade sprites guardados arriba para definir los frames y su orden.</div>}</div></div>
+        <div className="animation-frame-list">{animationFrames.map((frame, index) => { const asset = library.find((item) => item.id === frame.spriteId); const selected = selectedAnimationFrameKeys.has(frame.key); return <div className={`animation-frame-row ${index === animationIndex ? 'current' : ''} ${selected ? 'export-selected' : ''}`} key={frame.key}><label className="animation-frame-export-check" title="Incluir en el spritesheet"><input type="checkbox" aria-label={`Seleccionar frame ${index + 1} para el spritesheet`} checked={selected} onChange={(event) => setSelectedAnimationFrameKeys((keys) => { const next = new Set(keys); if (event.target.checked) next.add(frame.key); else next.delete(frame.key); return next; })} /></label><button type="button" className="animation-frame-select" onClick={() => { setAnimationIndex(index); setIsPlaying(false); }}><span>{String(index + 1).padStart(2, '0')}</span><strong>{asset ? `${asset.className} · ${asset.name}` : 'Frame eliminado'}</strong></button><button type="button" aria-label="Mover frame hacia arriba" disabled={index === 0} onClick={() => moveAnimationFrame(index, -1)}>↑</button><button type="button" aria-label="Mover frame hacia abajo" disabled={index === animationFrames.length - 1} onClick={() => moveAnimationFrame(index, 1)}>↓</button><button type="button" aria-label="Quitar frame de la animación" onClick={() => removeAnimationFrame(index)}>×</button></div>; })}{animationFrames.length === 0 && <div className="animation-empty">Añade sprites guardados arriba para definir los frames y su orden.</div>}</div></div>
     </section>
   </div>;
 }

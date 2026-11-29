@@ -1,6 +1,6 @@
 # Índice de documentación
 
-Esta documentación describe el estado actual implementado de GB WorkStudio.
+Esta documentación describe el estado actual implementado de GB WorkStation Engine.
 
 ## Uso
 
@@ -11,8 +11,9 @@ Esta documentación describe el estado actual implementado de GB WorkStudio.
 
 ## Recursos y diseño
 
-- [Editor de sprites](03-editor-sprites.md): dibujo, paletas, biblioteca y exportación.
+- [Editor de sprites](03-editor-sprites.md): dibujo, paletas, biblioteca, animaciones y exportación PNG/C/GIF.
 - [Extractor de sprite sheets](04-extractor-sprite-sheets.md): extracción por grilla o sprite único.
+- [Herramientas de diseño](05-herramientas-diseno.md): catálogo de herramientas, fuentes GB Studio, créditos y Convertir a pixel.
 - [Personajes, animaciones y controles](06-personajes-animaciones-controles.md): frames, FPS, idle y bindings.
 - [Físicas y movimiento](07-fisicas-movimiento.md): plataformas, vista superior y D-pad vertical.
 

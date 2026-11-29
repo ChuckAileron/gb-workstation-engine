@@ -99,9 +99,10 @@ La interfaz indica: `Sin input entra en reposo; puedes mapear cada dirección a 
 El generador aplica bindings en este orden:
 
 1. Los guardados en `controls.bindings`.
-2. Los campos `input` de las herramientas `Físicas de movimiento` asociadas al personaje.
+2. La columna `Input que la activa` de `animationRules` en `Físicas de movimiento`.
+3. Los campos `input` heredados de elementos antiguos de `Físicas de movimiento` asociados al personaje.
 
-Si ambos asignan la misma animación, el valor de físicas prevalece porque se aplica después.
+Si varias fuentes asignan la misma animación, prevalece la última aplicada en ese orden.
 
 Comportamiento de los valores:
 
@@ -144,5 +145,6 @@ El formulario está repartido en:
 
 - [Editor de sprites](03-editor-sprites.md)
 - [Extractor de sprite sheets](04-extractor-sprite-sheets.md)
+- [Herramientas de diseño](05-herramientas-diseno.md)
 - [Físicas y movimiento](07-fisicas-movimiento.md)
 - [Build y emulador](08-build-y-emulador.md)

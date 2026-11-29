@@ -71,6 +71,7 @@ Sus sprites se originan en:
 
 - `Editor de sprites`: píxeles dibujados y paleta elegida por el usuario.
 - `Extractor de sprite sheets`: celdas cuantizadas desde una imagen cargada.
+- `Convertir a pixel`: conversión client-side de imágenes a PNG/C; el resultado se importa manualmente al flujo de sprites/assets según lo necesite el usuario.
 
 Se guardan en `gbfw-sprite-library:<ruta-del-proyecto>` y se envían a Electron al compilar.
 

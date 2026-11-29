@@ -12,7 +12,7 @@ Causa habitual: el proceso Electron se inició antes de registrar el handler o q
 
 Solución:
 
-1. Cierra todas las ventanas de GB WorkStudio.
+1. Cierra todas las ventanas de GB WorkStation Engine.
 2. Vuelve a ejecutar `pnpm studio`.
 3. El script `dev` usa `nodemon` sobre `electron/**/*.cjs`, por lo que debe reiniciarse solo al editar `main.cjs`.
 
@@ -117,6 +117,34 @@ Solución:
 
 El servidor usa `strictPort: true` en `127.0.0.1:5173`. Si otro proceso ocupa el puerto, cierra ese proceso antes de ejecutar `pnpm studio`.
 
+## La importación de fuente ZIP falla
+
+Comprobaciones:
+
+- El ZIP debe contener una fuente GB Studio en PNG de 128×112 px. El JSON de mapping es opcional.
+- Los ZIP cifrados no son compatibles.
+- El parser rechaza rutas inválidas, archivos inesperados o tamaños no admitidos.
+- Los créditos solo se importan si el README/Markdown/TXT incluye encabezados reconocibles de créditos, atribuciones o licencias; pueden añadirse manualmente en `Pantalla de créditos`.
+
+## No aparecen créditos importados
+
+- Revisa la herramienta `Pantalla de créditos` después de importar el ZIP.
+- La extracción es heurística y evita duplicados; si el README no tiene encabezado reconocible, añade la atribución manualmente.
+- La pantalla de créditos es un editor de datos del proyecto; no debe asumirse que se renderiza en la ROM compilada.
+
+## El GIF o spritesheet no se exporta
+
+- En el visualizador de animaciones, el GIF requiere al menos un frame válido en la secuencia.
+- El spritesheet requiere al menos un frame marcado con checkbox.
+- Si un frame fue eliminado de la biblioteca, el visualizador lo marca como `Frame eliminado`; quítalo o vuelve a seleccionarlo antes de exportar.
+- Los GIF usan una paleta global de hasta 256 colores; si el conjunto supera ese límite, el exportador aplica un fallback RGB332.
+
+## Convertir a pixel no responde o falla
+
+- La conversión corre en un Web Worker; si la imagen es muy grande, espera a que termine o reduce su tamaño antes de importar.
+- El límite de carga es 4096×4096 px.
+- Si el mensaje indica fallo del worker, revisa la consola de Electron/DevTools; el conversor ignora respuestas obsoletas por `requestId`.
+
 ## Verificación rápida
 
 ```sh
@@ -124,4 +152,5 @@ pnpm build
 pnpm test
 pnpm --filter @gbfw/studio build
 node --check apps/studio/electron/main.cjs
+node --check apps/studio/electron/preload.cjs
 ```

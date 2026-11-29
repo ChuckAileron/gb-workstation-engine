@@ -77,11 +77,14 @@ Cada asset guardado incluye:
 id, className, name, width, height, pixels, colors
 ```
 
+A la izquierda de la cuadrícula aparece `CLASES / PERSONAJES`, con `Todas las clases` y un botón por cada clase/personaje junto a su cantidad de sprites. Al seleccionar una clase, la biblioteca muestra solo los sprites de esa clase. Al guardar un sprite nuevo, el filtro se ajusta automáticamente a la clase guardada.
+
 Acciones:
 
-- `Añadir a biblioteca`: guarda el lienzo actual.
-- Clic en una tarjeta: carga ese sprite en el editor.
-- Botón de eliminar: quita el sprite de la biblioteca.
+- `Añadir a biblioteca`: guarda el lienzo actual como un sprite nuevo.
+- Clic en una tarjeta: carga ese sprite en el editor y lo marca como sprite en edición; la tarjeta queda resaltada.
+- `Guardar cambios del sprite`: aparece sobre el lienzo cuando hay un sprite de biblioteca cargado. Actualiza ese mismo asset con la clase, nombre, tamaño, píxeles y colores actuales, sin crear un duplicado. Al guardar, el botón muestra `✓ Guardado` durante unos instantes.
+- Botón de eliminar: quita el sprite de la biblioteca. Si era el sprite en edición, el editor deja de estar vinculado a él.
 
 La biblioteca es usada también por el extractor y por la compilación de ROM. Si se elimina un sprite referenciado por una animación, la animación lo mostrará como `Sprite eliminado` y la compilación fallará hasta corregir los frames.
 
@@ -95,8 +98,17 @@ El panel inferior permite:
 - Quitar frames.
 - Ajustar FPS entre 1 y 24.
 - `▶ Reproducir` / `Ⅱ Pausar`.
+- Marcar frames para exportación con checkboxes por fila.
+- `Seleccionar todos` / `Limpiar selección`.
 
 La vista muestra el frame actual, el nombre `clase · nombre` y el contador `actual / total`. La reproducción se detiene si hay menos de dos frames.
+
+### Exportación de animaciones
+
+- `↓ Spritesheet (N)`: exporta solo los frames marcados como PNG horizontal. Cada celda usa las dimensiones máximas del conjunto seleccionado y centra el sprite.
+- `↓ GIF animado`: exporta la secuencia completa de la animación como GIF89a, con bucle infinito y retardo derivado de los FPS actuales.
+- Los nombres de archivo se generan desde la clase/nombre del primer frame disponible.
+- Si un frame referenciado ya no existe en la biblioteca, se omite en la exportación y se muestra un estado en el panel.
 
 ## Exportación
 

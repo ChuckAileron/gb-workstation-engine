@@ -1,14 +1,17 @@
-# GB WorkStudio
+# GB WorkStation Engine
 
-GB WorkStudio es un conjunto de herramientas para crear videojuegos de **Game Boy** y **Game Boy Color** en C. Incluye un estudio de escritorio visual, una CLI, un runtime C portable y un pipeline de recursos/ROM basado en GBDK-2020.
+GB WorkStation Engine es un conjunto de herramientas para crear videojuegos de **Game Boy** y **Game Boy Color** en C. Incluye un estudio de escritorio visual, una CLI, un runtime C portable y un pipeline de recursos/ROM basado en GBDK-2020.
 
 El estudio permite crear proyectos, dibujar sprites, extraer sprites desde hojas, definir animaciones y controles, ajustar físicas de movimiento, compilar una ROM y probarla en un emulador integrado. La CLI cubre la creación de proyectos, conversión de assets y builds desde terminal.
 
 ## Estado implementado
 
 - Studio Electron con creación y apertura de proyectos, guardado de `game.design.json` y vista de diseño por herramientas.
-- Editor de sprites con paletas GB/GBC, herramientas de dibujo, biblioteca por proyecto y exportación PNG/C 2bpp.
+- Editor de sprites con paletas GB/GBC, herramientas de dibujo, biblioteca por proyecto, exportación PNG/C 2bpp y visualizador de animaciones con exportación a spritesheet PNG y GIF.
 - Extractor de sprite sheets con grilla ajustable, selección de celdas, nombres personalizados y guardado en la biblioteca.
+- Convertir a pixel: conversión client-side de imágenes a activos GB/GBC con cuantización, dithering, análisis VRAM y exportación PNG/C.
+- Importación de fuentes GB Studio desde ZIP en cuadros de texto, con copia a `assets/fonts` y extracción de créditos desde README.
+- Pantalla de créditos editable, ordenable y alimentada desde atribuciones importadas.
 - Personajes con animaciones, FPS, idle, retardo a idle y bindings de teclado por animación.
 - Físicas de movimiento para plataformas y vista superior, con velocidad, aceleración, gravedad, peso y salto.
 - Movimiento vertical por D-pad cuando una animación está enlazada explícitamente a `D-pad ↑` o `D-pad ↓`.
@@ -99,7 +102,7 @@ tests/             Pruebas unitarias del pipeline de assets
 
 ## Limitaciones actuales
 
-- La ROM de vista previa usa personajes, animaciones, controles y físicas. El resto de herramientas de diseño se guardan en `game.design.json`, pero aún no se compilan en la ROM.
+- La ROM de vista previa usa personajes, animaciones, controles, físicas, mapas de nivel y secuencias de escena con movimiento, animación y diálogos. La pantalla de créditos se edita como datos del proyecto, pero no se ha verificado su renderizado en la ROM compilada.
 - La biblioteca de sprites depende de `localStorage`; no se sincroniza automáticamente con otros navegadores o máquinas.
 - El input del runtime C portable mantiene estados `pressed/released/held`, pero aún no conecta directamente el hardware; el preview usa `joypad()` en el C generado por Studio.
 - El pipeline CLI de PNG no genera paletas GBC; el pipeline Studio sí genera paleta para sprites GBC.

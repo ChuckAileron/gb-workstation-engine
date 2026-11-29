@@ -51,6 +51,7 @@ Errores habituales:
 - Array `animation_tiles` con datos 2bpp.
 - Arrays de inicio, longitud, delay, velocidad, aceleración, gravedad, salto y modo por animación.
 - Paleta `sprite_palette[4]` solo para GBC.
+- Datos de nivel/escena y diálogos cuando existen en el diseño; los cuadros de texto usan la fuente/mapping guardados.
 - Estado global de animación, posición y velocidades.
 - Funciones `select_animation`, `show_frame` y `main`.
 
